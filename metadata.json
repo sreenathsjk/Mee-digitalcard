@@ -1,0 +1,6 @@
+{
+  "name": "MeeCards",
+  "description": "Premium digital business card workspace. Customize personal profiles, filter through 10,000+ template combinations by industry or style, and share contact details via scan-to-save QR codes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
