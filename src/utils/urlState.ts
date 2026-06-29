@@ -33,14 +33,42 @@ export function compressProfileToUrl(profile: Profile, templateId: number, qrSty
     }
   }
 
+  if (profile.customBgUrlFront) {
+    if (!profile.customBgUrlFront.startsWith('data:')) {
+      url.searchParams.set('bgf', profile.customBgUrlFront);
+    } else {
+      url.searchParams.set('bgf', 'custom_base64');
+    }
+  }
+
+  if (profile.customBgUrlBack) {
+    if (!profile.customBgUrlBack.startsWith('data:')) {
+      url.searchParams.set('bgb', profile.customBgUrlBack);
+    } else {
+      url.searchParams.set('bgb', 'custom_base64');
+    }
+  }
+
   // Socials
   if (profile.socials.linkedin) url.searchParams.set('li', profile.socials.linkedin);
-  if (profile.socials.github) url.searchParams.set('gh', profile.socials.github);
+  if (profile.socials.facebook) url.searchParams.set('fb', profile.socials.facebook);
   if (profile.socials.twitter) url.searchParams.set('tw', profile.socials.twitter);
   if (profile.socials.instagram) url.searchParams.set('ig', profile.socials.instagram);
   if (profile.socials.youtube) url.searchParams.set('yt', profile.socials.youtube);
   if (profile.socials.customLabel) url.searchParams.set('cl', profile.socials.customLabel);
   if (profile.socials.customUrl) url.searchParams.set('cu', profile.socials.customUrl);
+
+  // ID Card Fields
+  if (profile.cardType) url.searchParams.set('ct', profile.cardType);
+  if (profile.studentClass) url.searchParams.set('sc', profile.studentClass);
+  if (profile.studentSection) url.searchParams.set('ss', profile.studentSection);
+  if (profile.studentRollNo) url.searchParams.set('sr', profile.studentRollNo);
+  if (profile.studentBloodGroup) url.searchParams.set('sbg', profile.studentBloodGroup);
+  if (profile.studentEmergencyContact) url.searchParams.set('sec', profile.studentEmergencyContact);
+  if (profile.employeeId) url.searchParams.set('ei', profile.employeeId);
+  if (profile.employeeBloodGroup) url.searchParams.set('ebg', profile.employeeBloodGroup);
+  if (profile.employeeEmergencyContact) url.searchParams.set('eec', profile.employeeEmergencyContact);
+  if (profile.employeeDepartment) url.searchParams.set('ed', profile.employeeDepartment);
 
   // QR Style parameters
   if (qrStyle) {
@@ -78,15 +106,27 @@ export function decompressProfileFromUrl(): { profile: Profile; templateId: numb
     bio: searchParams.get('b') || '',
     avatarUrl: searchParams.get('av') || '',
     customBgUrl: searchParams.get('bg') || '',
+    customBgUrlFront: searchParams.get('bgf') || '',
+    customBgUrlBack: searchParams.get('bgb') || '',
     socials: {
       linkedin: searchParams.get('li') || undefined,
-      github: searchParams.get('gh') || undefined,
+      facebook: (searchParams.get('fb') || searchParams.get('gh')) || undefined,
       twitter: searchParams.get('tw') || undefined,
       instagram: searchParams.get('ig') || undefined,
       youtube: searchParams.get('yt') || undefined,
       customLabel: searchParams.get('cl') || undefined,
       customUrl: searchParams.get('cu') || undefined,
-    }
+    },
+    cardType: (searchParams.get('ct') as 'visiting' | 'student' | 'employee') || 'visiting',
+    studentClass: searchParams.get('sc') || '',
+    studentSection: searchParams.get('ss') || '',
+    studentRollNo: searchParams.get('sr') || '',
+    studentBloodGroup: searchParams.get('sbg') || '',
+    studentEmergencyContact: searchParams.get('sec') || '',
+    employeeId: searchParams.get('ei') || '',
+    employeeBloodGroup: searchParams.get('ebg') || '',
+    employeeEmergencyContact: searchParams.get('eec') || '',
+    employeeDepartment: searchParams.get('ed') || ''
   };
 
   // Extract QR Style

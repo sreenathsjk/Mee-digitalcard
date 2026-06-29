@@ -23,6 +23,7 @@ import TemplateSelector from './components/TemplateSelector';
 import PublicCardView from './components/PublicCardView';
 import QrStyleForm from './components/QrStyleForm';
 import ProfileForm from './components/ProfileForm';
+import NfcGuide from './components/NfcGuide';
 
 // Default blank profile to load on first launch
 const DEFAULT_PROFILE: Profile = {
@@ -35,15 +36,28 @@ const DEFAULT_PROFILE: Profile = {
   address: '',
   bio: '',
   avatarUrl: '',
+  customBgUrl: '',
+  customBgUrlFront: '',
+  customBgUrlBack: '',
   socials: {
     linkedin: '',
-    github: '',
+    facebook: '',
     twitter: '',
     instagram: '',
     youtube: '',
     customLabel: '',
     customUrl: ''
-  }
+  },
+  cardType: 'visiting',
+  studentClass: '',
+  studentSection: '',
+  studentRollNo: '',
+  studentBloodGroup: '',
+  studentEmergencyContact: '',
+  employeeId: '',
+  employeeBloodGroup: '',
+  employeeEmergencyContact: '',
+  employeeDepartment: ''
 };
 
 const STORAGE_KEY_PROFILE = 'meecards_profile';
@@ -77,7 +91,8 @@ export default function App() {
       dataShape: 'squares',
       color: '#FF6B00',
       bgColor: '#ffffff',
-      logoType: 'none'
+      logoType: 'none',
+      customLogoUrl: ''
     };
   });
 
@@ -203,61 +218,26 @@ export default function App() {
               <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-[#FF6B00] to-[#00C9A7] opacity-60" />
               <CardPreview profile={profile} template={activeTemplate} className="w-full" qrStyle={qrStyle} />
               
-              {/* Workspace Export utilities */}
-              <div className="w-full max-w-[420px] mt-6 pt-5 border-t border-neutral-900/80">
-                <button
-                  onClick={handleCopyLink}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-gradient-to-r from-[#FF6B00] to-amber-500 text-black rounded-xl text-xs font-black uppercase tracking-widest transition-all cursor-pointer hover:shadow-lg hover:shadow-[#FF6B00]/10 active:scale-95"
-                >
-                  {copied ? (
-                    <>
-                      <Check className="w-4 h-4 text-emerald-950" />
-                      <span className="text-emerald-950">Link Copied!</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-4 h-4" />
-                      <span>Copy Interactive Link</span>
-                    </>
-                  )}
-                </button>
-              </div>
-
               {/* PNG Card Export & Sim Launcher */}
-              <div className="w-full max-w-[420px] mt-4 space-y-3">
-                <div className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest text-center">Export Layout (High-Res PNG)</div>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    onClick={() => downloadCardAsPNG(profile, activeTemplate, qrStyle, 'front')}
-                    className="py-2.5 px-3 bg-[#0a0a0d] hover:bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-white rounded-xl text-[10px] font-bold transition-all cursor-pointer active:scale-95 flex items-center justify-center gap-1.5 uppercase tracking-wider font-mono"
-                    id="download-front-png-btn"
-                  >
-                    <Download className="w-3.5 h-3.5 text-[#FF6B00]" />
-                    <span>Front Side</span>
-                  </button>
-
-                  <button
-                    onClick={() => downloadCardAsPNG(profile, activeTemplate, qrStyle, 'back')}
-                    className="py-2.5 px-3 bg-[#0a0a0d] hover:bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-white rounded-xl text-[10px] font-bold transition-all cursor-pointer active:scale-95 flex items-center justify-center gap-1.5 uppercase tracking-wider font-mono"
-                    id="download-back-png-btn"
-                  >
-                    <Download className="w-3.5 h-3.5 text-[#FF6B00]" />
-                    <span>Back Side</span>
-                  </button>
-                </div>
-
+              <div className="w-full max-w-[420px] mt-6 pt-5 border-t border-neutral-900/80">
                 <a 
                   href={shareUrlString}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full py-2.5 bg-neutral-950 hover:bg-neutral-900/60 border border-neutral-900 rounded-xl text-center flex items-center justify-center gap-1.5 text-xs font-bold text-neutral-300 transition"
+                  className="w-full py-3 px-4 bg-gradient-to-r from-[#FF6B00] to-[#ff8533] hover:from-[#ff8533] hover:to-[#FF6B00] rounded-xl text-center flex items-center justify-center gap-2 text-xs font-black text-black uppercase tracking-widest shadow-lg hover:shadow-[#FF6B00]/20 active:scale-[0.98] transition-all cursor-pointer font-sans"
                   id="launch-sim-link"
                 >
                   <span>Launch Public Scan Link Simulation</span>
-                  <ExternalLink className="w-3.5 h-3.5 text-[#00C9A7]" />
+                  <ExternalLink className="w-4 h-4 text-black animate-pulse" />
                 </a>
+                <p className="text-[10px] text-neutral-500 font-semibold text-center mt-2.5 uppercase tracking-wider font-mono">
+                  Requires ₹199 Premium Activation to view
+                </p>
               </div>
             </div>
+
+            {/* Step-by-step physical NFC tag programming guide */}
+            <NfcGuide shareUrl={shareUrlString} />
           </div>
 
           {/* Step 2: Custom QR Code Style */}

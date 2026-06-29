@@ -10,7 +10,8 @@ import {
   RotateCcw,
   User,
   Ban,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Upload
 } from 'lucide-react';
 import { QrStyleConfig, CardTemplateConfig } from '../types';
 
@@ -37,6 +38,25 @@ export default function QrStyleForm({ qrStyle, onChange, template }: QrStyleForm
       ...qrStyle,
       [key]: value
     });
+  };
+
+  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 2 * 1024 * 1024) {
+        alert('File size exceeds 2MB limit.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        updateStyle('customLogoUrl', reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const triggerLogoUpload = () => {
+    document.getElementById('qr-logo-upload-input')?.click();
   };
 
   const handleMatchCardColor = () => {
@@ -277,11 +297,11 @@ export default function QrStyleForm({ qrStyle, onChange, template }: QrStyleForm
       </div>
 
       {/* QR Central Logo Option */}
-      <div className="space-y-2.5 pt-1">
+      <div className="space-y-3 pt-1">
         <label className="text-[11px] font-bold text-neutral-400 font-mono uppercase tracking-wider block">
           Center Logo Overlay
         </label>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => updateStyle('logoType', 'none')}
@@ -297,30 +317,79 @@ export default function QrStyleForm({ qrStyle, onChange, template }: QrStyleForm
 
           <button
             type="button"
-            onClick={() => updateStyle('logoType', 'avatar')}
+            onClick={() => updateStyle('logoType', 'image')}
             className={`flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-all cursor-pointer ${
-              qrStyle.logoType === 'avatar'
+              qrStyle.logoType === 'image'
                 ? 'border-[#FF6B00] bg-[#FF6B00]/10 text-[#FF6B00] shadow-sm font-bold'
                 : 'border-neutral-900 bg-neutral-950/40 text-neutral-400 hover:bg-neutral-900/40'
             }`}
           >
-            <User className="w-4 h-4 mb-1" />
-            <span className="text-[10px] font-bold uppercase tracking-wider font-mono">Avatar</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => updateStyle('logoType', 'brand')}
-            className={`flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-all cursor-pointer ${
-              qrStyle.logoType === 'brand'
-                ? 'border-[#FF6B00] bg-[#FF6B00]/10 text-[#FF6B00] shadow-sm font-bold'
-                : 'border-neutral-900 bg-neutral-950/40 text-neutral-400 hover:bg-neutral-900/40'
-            }`}
-          >
-            <Sparkles className="w-4 h-4 mb-1" />
-            <span className="text-[10px] font-bold uppercase tracking-wider font-mono">MeeCards</span>
+            <ImageIcon className="w-4 h-4 mb-1" />
+            <span className="text-[10px] font-bold uppercase tracking-wider font-mono">Logo Image</span>
           </button>
         </div>
+
+        {/* If Logo Image is selected, display uploader and input */}
+        {qrStyle.logoType === 'image' && (
+          <div className="space-y-2.5 p-3 rounded-xl border border-neutral-900/80 bg-neutral-950/20 mt-2">
+            <div className="flex items-center gap-3">
+              <div 
+                onClick={triggerLogoUpload}
+                className="w-12 h-12 rounded-lg bg-neutral-950 border border-neutral-800 flex items-center justify-center overflow-hidden cursor-pointer hover:border-neutral-700 transition relative group shrink-0"
+              >
+                {qrStyle.customLogoUrl ? (
+                  <>
+                    <img 
+                      src={qrStyle.customLogoUrl} 
+                      alt="Custom Logo" 
+                      className="w-full h-full object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                    <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
+                      <Upload className="w-3.5 h-3.5 text-white" />
+                    </div>
+                  </>
+                ) : (
+                  <ImageIcon className="w-5 h-5 text-neutral-600" />
+                )}
+                <input 
+                  id="qr-logo-upload-input"
+                  type="file"
+                  accept="image/*"
+                  onChange={handleLogoUpload}
+                  className="hidden"
+                />
+              </div>
+              <div className="flex-1 space-y-1.5">
+                <input 
+                  type="text"
+                  value={qrStyle.customLogoUrl || ''}
+                  onChange={(e) => updateStyle('customLogoUrl', e.target.value)}
+                  placeholder="Paste logo URL directly..."
+                  className="w-full px-2.5 py-1.5 bg-neutral-950 border border-neutral-855 rounded-lg text-xs font-mono text-white focus:outline-hidden focus:border-[#FF6B00] focus:ring-1 focus:ring-[#FF6B00]/30"
+                />
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={triggerLogoUpload}
+                    className="px-2 py-0.5 bg-neutral-900 hover:bg-neutral-800 text-[9px] font-bold uppercase text-white rounded-md transition-colors cursor-pointer"
+                  >
+                    Upload File
+                  </button>
+                  {qrStyle.customLogoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => updateStyle('customLogoUrl', '')}
+                      className="px-2 py-0.5 bg-transparent hover:bg-neutral-900/60 text-[9px] font-bold uppercase text-red-400 hover:text-red-300 rounded-md transition-colors cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
     </div>

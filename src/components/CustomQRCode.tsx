@@ -9,9 +9,10 @@ interface CustomQRCodeProps {
   color?: string;
   bgColor?: string;
   className?: string;
-  logoType?: 'none' | 'avatar' | 'brand';
+  logoType?: 'none' | 'avatar' | 'brand' | 'image';
   avatarUrl?: string;
   userName?: string;
+  customLogoUrl?: string;
 }
 
 export default function CustomQRCode({
@@ -25,6 +26,7 @@ export default function CustomQRCode({
   logoType = 'none',
   avatarUrl = '',
   userName = '',
+  customLogoUrl = '',
 }: CustomQRCodeProps) {
   
   const { qrMatrix, qSize } = useMemo(() => {
@@ -301,6 +303,47 @@ export default function CustomQRCode({
             stroke={color}
             strokeWidth={0.12}
           />
+
+          {/* Custom Logo Image Option */}
+          {logoType === 'image' && (
+            (customLogoUrl || avatarUrl) ? (
+              <image
+                href={customLogoUrl || avatarUrl}
+                x={centerStart + 0.4}
+                y={centerStart + 0.4}
+                width={finalCenterSize - 0.8}
+                height={finalCenterSize - 0.8}
+                clipPath={`url(#avatar-clip-${centerStart})`}
+                preserveAspectRatio="xMidYMid slice"
+              />
+            ) : (
+              // Fallback to initials if no custom logo or avatar is present
+              <g>
+                <rect
+                  x={centerStart + 0.4}
+                  y={centerStart + 0.4}
+                  width={finalCenterSize - 0.8}
+                  height={finalCenterSize - 0.8}
+                  rx={0.8}
+                  ry={0.8}
+                  fill={color}
+                  opacity={0.1}
+                />
+                <text
+                  x={centerStart + finalCenterSize / 2}
+                  y={centerStart + finalCenterSize / 2 + 0.1}
+                  fill={color}
+                  fontSize={finalCenterSize * 0.28}
+                  fontWeight="bold"
+                  fontFamily="'Space Grotesk', 'Inter', sans-serif"
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                >
+                  {initials}
+                </text>
+              </g>
+            )
+          )}
 
           {/* Avatar Option */}
           {logoType === 'avatar' && (

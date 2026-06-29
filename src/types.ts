@@ -1,6 +1,6 @@
 export interface SocialLinks {
   linkedin?: string;
-  github?: string;
+  facebook?: string;
   twitter?: string;
   instagram?: string;
   youtube?: string;
@@ -20,7 +20,23 @@ export interface Profile {
   bio: string;
   avatarUrl: string; // Base64 or URL
   customBgUrl?: string; // Optional Base64 or link for the entire card background
+  customBgUrlFront?: string; // Custom background image for the front of the card
+  customBgUrlBack?: string; // Custom background image for the back of the card
   socials: SocialLinks;
+  
+  // New fields for ID cards
+  cardType?: 'visiting' | 'student' | 'employee';
+  // Student ID fields
+  studentClass?: string;
+  studentSection?: string;
+  studentRollNo?: string;
+  studentBloodGroup?: string;
+  studentEmergencyContact?: string;
+  // Employee ID fields
+  employeeId?: string;
+  employeeBloodGroup?: string;
+  employeeEmergencyContact?: string;
+  employeeDepartment?: string;
 }
 
 export type IndustryType =
@@ -88,6 +104,7 @@ export interface QrStyleConfig {
   dataShape: 'squares' | 'rounded' | 'dots';
   color: string; // hex colour code
   bgColor: string; // hex colour code or 'transparent';
-  logoType?: 'none' | 'avatar' | 'brand';
+  logoType?: 'none' | 'avatar' | 'brand' | 'image';
+  customLogoUrl?: string; // Custom logo URL or base64 image
 }
 

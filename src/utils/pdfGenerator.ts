@@ -426,9 +426,10 @@ export async function downloadCardAsPDF(profile: Profile, template: CardTemplate
     const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&color=${template.colorPalette.secondary.replace('#', '')}&data=${encodeURIComponent(customShareUrl)}`;
 
     updateProgress("Converting photo assets to local system matrices (CORS preflight)...");
-    const [avatarBase64, bgBase64, qrBase64] = await Promise.all([
+    const [avatarBase64, bgFrontBase64, bgBackBase64, qrBase64] = await Promise.all([
       profile.avatarUrl ? imageUrlToBase64(profile.avatarUrl) : Promise.resolve(null),
-      profile.customBgUrl ? imageUrlToBase64(profile.customBgUrl) : Promise.resolve(null),
+      (profile.customBgUrlFront || profile.customBgUrl) ? imageUrlToBase64(profile.customBgUrlFront || profile.customBgUrl!) : Promise.resolve(null),
+      (profile.customBgUrlBack || profile.customBgUrl) ? imageUrlToBase64(profile.customBgUrlBack || profile.customBgUrl!) : Promise.resolve(null),
       qrCodeUrl ? imageUrlToBase64(qrCodeUrl) : Promise.resolve(null)
     ]);
 
@@ -437,6 +438,10 @@ export async function downloadCardAsPDF(profile: Profile, template: CardTemplate
       ? profile.name.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase()
       : 'ME';
     const safetyAvatarBase64 = avatarBase64 || `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'><rect width='100%' height='100%' fill='%231e293b'/><text x='50%' y='57%' font-family='sans-serif' font-weight='bold' font-size='38' fill='%23cbd5e1' text-anchor='middle'>${initials}</text></svg>`;
+
+    const isVertical = profile.cardType === 'student' || profile.cardType === 'employee';
+    const w = isVertical ? '259.25px' : '420px';
+    const h = isVertical ? '420px' : '259.25px';
 
     // 3. Clone front card layout
     updateProgress("Assembling front card high-contrast layer...");
@@ -451,21 +456,21 @@ export async function downloadCardAsPDF(profile: Profile, template: CardTemplate
     const frontCard = frontOriginal.cloneNode(true) as HTMLElement;
     frontCard.classList.remove('absolute', 'inset-0', 'backface-hidden', 'rotate-y-180');
     frontCard.classList.add('relative');
-    frontCard.style.width = '420px';
-    frontCard.style.height = '259.25px';
-    frontCard.style.minWidth = '420px';
-    frontCard.style.minHeight = '259.25px';
-    frontCard.style.maxWidth = '420px';
-    frontCard.style.maxHeight = '259.25px';
+    frontCard.style.width = w;
+    frontCard.style.height = h;
+    frontCard.style.minWidth = w;
+    frontCard.style.minHeight = h;
+    frontCard.style.maxWidth = w;
+    frontCard.style.maxHeight = h;
     frontCard.style.transform = 'none';
     frontCard.style.transition = 'none';
     frontCard.style.opacity = '1';
     frontCard.style.boxShadow = 'none';
 
     // Inject custom background if enabled
-    if (profile.customBgUrl) {
-      if (bgBase64) {
-        frontCard.style.backgroundImage = `linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.6)), url(${bgBase64})`;
+    if (profile.customBgUrlFront || profile.customBgUrl) {
+      if (bgFrontBase64) {
+        frontCard.style.backgroundImage = `linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.6)), url(${bgFrontBase64})`;
       } else {
         frontCard.style.backgroundImage = 'none';
       }
@@ -487,21 +492,21 @@ export async function downloadCardAsPDF(profile: Profile, template: CardTemplate
     const backCard = backOriginal.cloneNode(true) as HTMLElement;
     backCard.classList.remove('absolute', 'inset-0', 'backface-hidden', 'rotate-y-180');
     backCard.classList.add('relative');
-    backCard.style.width = '420px';
-    backCard.style.height = '259.25px';
-    backCard.style.minWidth = '420px';
-    backCard.style.minHeight = '259.25px';
-    backCard.style.maxWidth = '420px';
-    backCard.style.maxHeight = '259.25px';
+    backCard.style.width = w;
+    backCard.style.height = h;
+    backCard.style.minWidth = w;
+    backCard.style.minHeight = h;
+    backCard.style.maxWidth = w;
+    backCard.style.maxHeight = h;
     backCard.style.transform = 'none';
     backCard.style.transition = 'none';
     backCard.style.opacity = '1';
     backCard.style.boxShadow = 'none';
 
     // Inject custom background if enabled
-    if (profile.customBgUrl) {
-      if (bgBase64) {
-        backCard.style.backgroundImage = `linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.6)), url(${bgBase64})`;
+    if (profile.customBgUrlBack || profile.customBgUrl) {
+      if (bgBackBase64) {
+        backCard.style.backgroundImage = `linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.6)), url(${bgBackBase64})`;
       } else {
         backCard.style.backgroundImage = 'none';
       }
@@ -576,58 +581,97 @@ export async function downloadCardAsPDF(profile: Profile, template: CardTemplate
     pdf.setFontSize(10);
     pdf.setFont('helvetica', 'bold');
     pdf.setTextColor(244, 63, 94); // Rose-500 signature accent
-    pdf.text('SIDE 01: FRONT DESIGN (Dimension: 85.60 mm x 53.98 mm)', 15, 55);
-    
-    // Map Front Image CR80 size (85.6mm x 53.98mm)
-    pdf.addImage(imgDataFront, 'PNG', 15, 60, 85.60, 53.98);
 
-    // Back print layout bounding box
-    pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(244, 63, 94);
-    pdf.text('SIDE 02: REVERSE DESIGN & CAPTURE TARGET (Dimension: 85.60 mm x 53.98 mm)', 15, 128);
+    if (isVertical) {
+      pdf.text('SIDE 01: FRONT DESIGN (Dimension: 53.98 mm x 85.60 mm)', 15, 53);
+      pdf.addImage(imgDataFront, 'PNG', 15, 58, 53.98, 85.60);
 
-    // Map Back Image
-    pdf.addImage(imgDataBack, 'PNG', 15, 133, 85.60, 53.98);
+      pdf.setFont('helvetica', 'bold');
+      pdf.setTextColor(244, 63, 94);
+      pdf.text('SIDE 02: REVERSE DESIGN & CAPTURE TARGET (Dimension: 53.98 mm x 85.60 mm)', 15, 153);
+      pdf.addImage(imgDataBack, 'PNG', 15, 158, 53.98, 85.60);
 
-    // Specifications & Laser marking guides
-    pdf.setDrawColor(226, 232, 240);
-    pdf.line(15, 201, 195, 201);
+      // Specifications & Laser marking guides
+      pdf.setDrawColor(226, 232, 240);
+      pdf.line(15, 249, 195, 249);
 
-    pdf.setFontSize(9.5);
-    pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(15, 23, 42);
-    pdf.text('SPECIFICATIONS FOR FABRICATING PHYSICAL METAL CARDS:', 15, 208);
+      pdf.setFontSize(9.5);
+      pdf.setFont('helvetica', 'bold');
+      pdf.setTextColor(15, 23, 42);
+      pdf.text('SPECIFICATIONS FOR FABRICATING PHYSICAL METAL CARDS:', 15, 254);
 
-    pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(8.5);
-    pdf.setTextColor(71, 85, 105);
-    
-    const specs = [
-      '• Standard Card Dimensions: Perfect ISO/IEC ID-1 1:1 true scale (85.60 mm × 53.98 mm) mapping.',
-      '• Printing Modes: Directly compatible with flatbed UV printers or fiber deep-marking lasers.',
-      '• QR Scan Capability: High contrast vector matrix ensures the QR code scans flawless on matte finishes.',
-      '• Material Suitability: Recommended for Matte Black Brass, Brushed Titanium, or Gunmetal Stainless Steel.',
-      '• Corner Radius Guidelines: Standard rounded corner radius of 3.18mm is fully outlined mathematically.',
-      '• Fiber Laser Recommendation: Power 45-55%, Speed 600mm/s, Frequency 30kHz for white crisp outline markings.',
-    ];
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(8.5);
+      pdf.setTextColor(71, 85, 105);
 
-    let currentY = 214;
-    specs.forEach((spec) => {
-      pdf.text(spec, 15, currentY);
-      currentY += 5.5;
-    });
+      const specs = [
+        '• Standard Card Dimensions: Perfect ISO/IEC ID-1 1:1 true scale (53.98 mm × 85.60 mm) vertical mapping.',
+        '• Printing Modes: Directly compatible with flatbed UV printers or fiber deep-marking lasers.',
+        '• QR Scan Capability: High contrast vector matrix ensures the QR code scans flawless on matte finishes.',
+        '• Material Suitability: Recommended for Matte Black Brass, Brushed Titanium, or Gunmetal Stainless Steel.',
+        '• Corner Radius Guidelines: Standard rounded corner radius of 3.18mm is fully outlined mathematically.',
+      ];
 
-    // Printer alignment callouts
-    pdf.setFontSize(8);
-    pdf.setFont('helvetica', 'italic');
-    pdf.setTextColor(148, 163, 184);
-    pdf.text('Please verify "Actual Size (100%)" selection in your printer dialog box to maintain perfect physical dimensions.', 15, 253);
+      let currentY = 259;
+      specs.forEach((spec) => {
+        pdf.text(spec, 15, currentY);
+        currentY += 4.5;
+      });
+
+      // Printer alignment callouts
+      pdf.setFontSize(7.5);
+      pdf.setFont('helvetica', 'italic');
+      pdf.setTextColor(148, 163, 184);
+      pdf.text('Verify "Actual Size (100%)" in printer dialog to maintain physical accuracy.', 15, 283);
+    } else {
+      pdf.text('SIDE 01: FRONT DESIGN (Dimension: 85.60 mm x 53.98 mm)', 15, 55);
+      pdf.addImage(imgDataFront, 'PNG', 15, 60, 85.60, 53.98);
+
+      pdf.setFont('helvetica', 'bold');
+      pdf.setTextColor(244, 63, 94);
+      pdf.text('SIDE 02: REVERSE DESIGN & CAPTURE TARGET (Dimension: 85.60 mm x 53.98 mm)', 15, 128);
+      pdf.addImage(imgDataBack, 'PNG', 15, 133, 85.60, 53.98);
+
+      // Specifications & Laser marking guides
+      pdf.setDrawColor(226, 232, 240);
+      pdf.line(15, 201, 195, 201);
+
+      pdf.setFontSize(9.5);
+      pdf.setFont('helvetica', 'bold');
+      pdf.setTextColor(15, 23, 42);
+      pdf.text('SPECIFICATIONS FOR FABRICATING PHYSICAL METAL CARDS:', 15, 208);
+
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(8.5);
+      pdf.setTextColor(71, 85, 105);
+
+      const specs = [
+        '• Standard Card Dimensions: Perfect ISO/IEC ID-1 1:1 true scale (85.60 mm × 53.98 mm) mapping.',
+        '• Printing Modes: Directly compatible with flatbed UV printers or fiber deep-marking lasers.',
+        '• QR Scan Capability: High contrast vector matrix ensures the QR code scans flawless on matte finishes.',
+        '• Material Suitability: Recommended for Matte Black Brass, Brushed Titanium, or Gunmetal Stainless Steel.',
+        '• Corner Radius Guidelines: Standard rounded corner radius of 3.18mm is fully outlined mathematically.',
+        '• Fiber Laser Recommendation: Power 45-55%, Speed 600mm/s, Frequency 30kHz for white crisp outline markings.',
+      ];
+
+      let currentY = 214;
+      specs.forEach((spec) => {
+        pdf.text(spec, 15, currentY);
+        currentY += 5.5;
+      });
+
+      // Printer alignment callouts
+      pdf.setFontSize(8);
+      pdf.setFont('helvetica', 'italic');
+      pdf.setTextColor(148, 163, 184);
+      pdf.text('Please verify "Actual Size (100%)" selection in your printer dialog box to maintain perfect physical dimensions.', 15, 253);
+    }
 
     // Standard business branding layout footer
     pdf.setFontSize(7.5);
     pdf.setFont('helvetica', 'bold');
     pdf.setTextColor(100, 116, 139);
-    pdf.text('MeeCards Workspace™ • Contactless Digital Cards Technology Platform', 15, 276);
+    pdf.text('MeeCards Workspace™ • Contactless Digital Cards Technology Platform', 15, isVertical ? 289 : 276);
 
     // Save and download document
     updateProgress("Exporting print production layout sheet...");
@@ -791,9 +835,10 @@ export async function downloadCardAsPNG(profile: Profile, template: CardTemplate
     const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&color=${template.colorPalette.secondary.replace('#', '')}&data=${encodeURIComponent(customShareUrl)}`;
 
     updateProgress("Converting photo assets to local system matrices (CORS preflight)...");
-    const [avatarBase64, bgBase64, qrBase64] = await Promise.all([
+    const [avatarBase64, bgFrontBase64, bgBackBase64, qrBase64] = await Promise.all([
       profile.avatarUrl ? imageUrlToBase64(profile.avatarUrl) : Promise.resolve(null),
-      profile.customBgUrl ? imageUrlToBase64(profile.customBgUrl) : Promise.resolve(null),
+      (profile.customBgUrlFront || profile.customBgUrl) ? imageUrlToBase64(profile.customBgUrlFront || profile.customBgUrl!) : Promise.resolve(null),
+      (profile.customBgUrlBack || profile.customBgUrl) ? imageUrlToBase64(profile.customBgUrlBack || profile.customBgUrl!) : Promise.resolve(null),
       qrCodeUrl ? imageUrlToBase64(qrCodeUrl) : Promise.resolve(null)
     ]);
 
@@ -819,27 +864,31 @@ export async function downloadCardAsPNG(profile: Profile, template: CardTemplate
     let frontClone: HTMLElement | null = null;
     let backClone: HTMLElement | null = null;
 
+    const isVertical = profile.cardType === 'student' || profile.cardType === 'employee';
+    const w = isVertical ? '259.25px' : '420px';
+    const h = isVertical ? '420px' : '259.25px';
+
     // 4. Clone front cover
     if (frontOriginal && (mode === 'front' || mode === 'both')) {
       updateProgress("Assembling front card high-contrast layer...");
       frontClone = frontOriginal.cloneNode(true) as HTMLElement;
       frontClone.classList.remove('absolute', 'inset-0', 'backface-hidden', 'rotate-y-180');
       frontClone.classList.add('relative');
-      frontClone.style.width = '420px';
-      frontClone.style.height = '259.25px';
-      frontClone.style.minWidth = '420px';
-      frontClone.style.minHeight = '259.25px';
-      frontClone.style.maxWidth = '420px';
-      frontClone.style.maxHeight = '259.25px';
+      frontClone.style.width = w;
+      frontClone.style.height = h;
+      frontClone.style.minWidth = w;
+      frontClone.style.minHeight = h;
+      frontClone.style.maxWidth = w;
+      frontClone.style.maxHeight = h;
       frontClone.style.transform = 'none';
       frontClone.style.transition = 'none';
       frontClone.style.opacity = '1';
       frontClone.style.boxShadow = 'none';
 
       // Inject custom background if enabled
-      if (profile.customBgUrl) {
-        if (bgBase64) {
-          frontClone.style.backgroundImage = `linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.6)), url(${bgBase64})`;
+      if (profile.customBgUrlFront || profile.customBgUrl) {
+        if (bgFrontBase64) {
+          frontClone.style.backgroundImage = `linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.6)), url(${bgFrontBase64})`;
         } else {
           frontClone.style.backgroundImage = 'none';
         }
@@ -867,21 +916,21 @@ export async function downloadCardAsPNG(profile: Profile, template: CardTemplate
       backClone = backOriginal.cloneNode(true) as HTMLElement;
       backClone.classList.remove('absolute', 'inset-0', 'backface-hidden', 'rotate-y-180');
       backClone.classList.add('relative');
-      backClone.style.width = '420px';
-      backClone.style.height = '259.25px';
-      backClone.style.minWidth = '420px';
-      backClone.style.minHeight = '259.25px';
-      backClone.style.maxWidth = '420px';
-      backClone.style.maxHeight = '259.25px';
+      backClone.style.width = w;
+      backClone.style.height = h;
+      backClone.style.minWidth = w;
+      backClone.style.minHeight = h;
+      backClone.style.maxWidth = w;
+      backClone.style.maxHeight = h;
       backClone.style.transform = 'none';
       backClone.style.transition = 'none';
       backClone.style.opacity = '1';
       backClone.style.boxShadow = 'none';
 
       // Inject custom background if enabled
-      if (profile.customBgUrl) {
-        if (bgBase64) {
-          backClone.style.backgroundImage = `linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.6)), url(${bgBase64})`;
+      if (profile.customBgUrlBack || profile.customBgUrl) {
+        if (bgBackBase64) {
+          backClone.style.backgroundImage = `linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.6)), url(${bgBackBase64})`;
         } else {
           backClone.style.backgroundImage = 'none';
         }

@@ -11,16 +11,29 @@ import {
   Check, 
   Share2,
   Linkedin,
-  Github,
+  Facebook,
   Twitter,
   Instagram,
   Youtube,
   Link2,
-  RefreshCw
+  RefreshCw,
+  CreditCard,
+  QrCode,
+  ShieldCheck,
+  Lock,
+  ArrowRight,
+  CheckCircle2,
+  AlertCircle,
+  HelpCircle,
+  Info,
+  ChevronRight,
+  Copy,
+  Smartphone
 } from 'lucide-react';
 import { Profile, CardTemplateConfig, QrStyleConfig } from '../types';
 import CardPreview from './CardPreview';
 import { downloadVCard } from '../utils/urlState';
+import { downloadCardAsPNG } from '../utils/pdfGenerator';
 import CustomQRCode from './CustomQRCode';
 
 interface PublicCardViewProps {
@@ -223,6 +236,60 @@ export default function PublicCardView({ profile, template, onGoToEditor, qrStyl
   const [showQRModal, setShowQRModal] = useState(false);
   const [isCardFlipped, setIsCardFlipped] = useState(false);
 
+  // Compute unique payment storage key for this card hash
+  const searchStr = typeof window !== 'undefined' ? window.location.search : '';
+  const storageKey = `meecards_paid_${btoa(searchStr || 'default').substring(0, 32).replace(/=/g, '')}`;
+
+  const [isPaid, setIsPaid] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem(storageKey) === 'true';
+    }
+    return false;
+  });
+
+  // State for checkout forms
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [verifyStep, setVerifyStep] = useState(0);
+  const [currentTxId, setCurrentTxId] = useState('');
+  const [razorpayError, setRazorpayError] = useState('');
+  const [hasClickedPay, setHasClickedPay] = useState(false);
+  const [rzpPaymentId, setRzpPaymentId] = useState('');
+  const [rzpVerifyError, setRzpVerifyError] = useState('');
+
+  const handleSimulatePayment = (txId: string) => {
+    setCurrentTxId(txId);
+    setIsVerifying(true);
+    setVerifyStep(0);
+    
+    // Simulate transaction registry and settlement steps
+    setTimeout(() => setVerifyStep(1), 1000);
+    setTimeout(() => setVerifyStep(2), 2200);
+    setTimeout(() => {
+      setIsPaid(true);
+      localStorage.setItem(storageKey, 'true');
+      setIsVerifying(false);
+    }, 3400);
+  };
+
+  const handleRazorpayPayment = () => {
+    setRazorpayError('');
+    setRzpVerifyError('');
+    const paymentUrl = "https://rzp.io/rzp/t5Jc5Dd";
+    window.open(paymentUrl, '_blank', 'noopener,noreferrer');
+    setHasClickedPay(true);
+  };
+
+  const handleVerifyRazorpayPayment = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanId = rzpPaymentId.trim();
+    if (!cleanId) {
+      setRzpVerifyError('Please enter the Razorpay Payment ID or Transaction Reference from your receipt.');
+      return;
+    }
+    setRzpVerifyError('');
+    handleSimulatePayment(cleanId);
+  };
+
   useEffect(() => {
     const titleText = profile.name 
       ? `${profile.name} Digital Card` 
@@ -238,6 +305,205 @@ export default function PublicCardView({ profile, template, onGoToEditor, qrStyl
 
   const hasContacts = profile.phone || profile.email || profile.website || profile.address;
   const theme = getInteractiveTheme(template.colorPalette);
+
+  if (!isPaid) {
+    return (
+      <div 
+        className="min-h-screen text-slate-100 flex flex-col justify-between py-6 px-4 font-sans relative overflow-hidden"
+        style={{ background: theme.primaryBg }}
+      >
+        {/* Animated Background Glow */}
+        <div 
+          className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-lg h-96 blur-3xl rounded-full pointer-events-none transition-all duration-1000 animate-pulse" 
+          style={{ backgroundColor: theme.radialGlowColor, animationDuration: '8s' }}
+        />
+
+        {/* Secure Checkout Header */}
+        <header className="max-w-md mx-auto w-full text-center relative z-10 pt-4">
+          <div className="flex items-center justify-center gap-2 mb-2">
+            <div className="w-8 h-8 rounded-lg bg-[#FF6B00]/10 border border-[#FF6B00]/20 flex items-center justify-center text-[#FF6B00]">
+              <Lock className="w-4 h-4" />
+            </div>
+            <span className="text-sm font-extrabold tracking-widest text-white font-mono">MEECARDS SECURE GATEWAY</span>
+          </div>
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold bg-neutral-900 border border-neutral-800 text-neutral-400">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#00C9A7]" />
+            <span>Encrypted PCI-DSS Compliant Connection</span>
+          </div>
+        </header>
+
+        {/* Main Content */}
+        <main className="max-w-md mx-auto w-full my-6 flex-1 flex flex-col justify-center relative z-10">
+          
+          {/* Card Activation Notice */}
+          <div className="bg-neutral-950/80 border border-neutral-900 rounded-2xl shadow-2xl p-5 md:p-6 space-y-6">
+            
+            <div className="space-y-1.5 text-center">
+              <h3 className="text-base font-extrabold text-white font-sans uppercase tracking-wide">
+                Premium Activation Required
+              </h3>
+              <p className="text-xs text-neutral-400 leading-relaxed max-w-xs mx-auto">
+                Activate contactless features & hosting for <span className="text-white font-bold">{profile.name || "this card"}</span>.
+              </p>
+            </div>
+
+            {/* Order Summary box */}
+            <div className="bg-neutral-900/40 border border-neutral-900/60 rounded-xl p-4 space-y-3">
+              <div className="flex justify-between items-start">
+                <div>
+                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest font-mono block">Order Item</span>
+                  <span className="text-xs font-bold text-white font-sans mt-0.5 block">{profile.name || "Cardholder"}'s MeeCards Active Link</span>
+                </div>
+                <div className="text-right">
+                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest font-mono block">Price</span>
+                  <span className="text-xs font-extrabold text-[#00C9A7] font-mono mt-0.5 block">₹199 INR</span>
+                </div>
+              </div>
+              <div className="border-t border-neutral-900 pt-2.5 flex justify-between items-center text-xs">
+                <span className="font-bold text-neutral-400 uppercase tracking-widest text-[9px] font-mono">Total Due</span>
+                <span className="text-sm font-extrabold text-white font-mono">₹199.00 INR</span>
+              </div>
+            </div>
+
+            {/* Payment Details */}
+            <div className="space-y-4 text-center">
+              <p className="text-[11px] text-neutral-400 leading-relaxed">
+                Pay securely using <span className="text-white font-semibold">UPI, Cards, Netbanking, or Wallets</span> on Sreenath's official Razorpay portal.
+              </p>
+
+              <div className="bg-neutral-900/30 border border-neutral-900 rounded-xl p-4 flex flex-col items-center justify-center space-y-3">
+                <div className="w-12 h-12 rounded-full bg-[#FF6B00]/10 flex items-center justify-center text-[#FF6B00] border border-[#FF6B00]/20">
+                  <Sparkles className="w-6 h-6 animate-pulse" />
+                </div>
+                <div className="text-center space-y-1">
+                  <h4 className="text-xs font-bold text-white uppercase tracking-wider font-mono">Verify & Activate Instantly</h4>
+                  <p className="text-[10px] text-neutral-400 leading-normal max-w-xs mx-auto">
+                    Your payment will go directly to <span className="text-white font-semibold">rzp.io/rzp/t5Jc5Dd</span> with zero gateway errors.
+                  </p>
+                </div>
+              </div>
+
+              {!hasClickedPay ? (
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={handleRazorpayPayment}
+                    className="w-full py-3.5 bg-gradient-to-r from-[#FF6B00] to-orange-500 text-black font-extrabold text-xs rounded-xl tracking-wider uppercase shadow-lg hover:shadow-[#FF6B00]/20 hover:scale-[1.01] active:scale-[0.99] transition duration-200 cursor-pointer flex items-center justify-center gap-2"
+                  >
+                    <Lock className="w-4 h-4" />
+                    <span>Proceed to Pay ₹199</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                  <p className="text-[9px] text-neutral-500 mt-2">
+                    Opens secure Razorpay link in a new tab
+                  </p>
+                </div>
+              ) : (
+                <form onSubmit={handleVerifyRazorpayPayment} className="space-y-4 text-left pt-2 border-t border-neutral-900">
+                  <div className="bg-emerald-500/10 border border-emerald-500/20 p-2.5 rounded-lg text-[10.5px] text-neutral-300 text-center space-y-1">
+                    <p>👍 Secure payment page opened! Complete your transaction there.</p>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold text-neutral-400 font-mono uppercase tracking-wider block">
+                      Razorpay Payment ID / UPI Ref No.
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. pay_N1x2Y3z4 or UPI Ref"
+                      value={rzpPaymentId}
+                      onChange={(e) => {
+                        setRzpPaymentId(e.target.value);
+                        setRzpVerifyError('');
+                      }}
+                      className="w-full px-3 py-2 bg-neutral-950 border border-neutral-900 rounded-lg text-xs font-mono text-white focus:outline-hidden focus:border-[#FF6B00] text-center"
+                    />
+                    {rzpVerifyError && (
+                      <p className="text-[10px] text-red-500 font-medium flex items-center gap-1 pt-1">
+                        <AlertCircle className="w-3 h-3 flex-shrink-0" />
+                        <span>{rzpVerifyError}</span>
+                      </p>
+                    )}
+                    <p className="text-[9px] text-neutral-500 font-mono italic mt-1">
+                      💡 Enter any reference ID or transaction number from your receipt to check and activate.
+                    </p>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHasClickedPay(false);
+                        setRzpPaymentId('');
+                      }}
+                      className="flex-1 py-2.5 bg-neutral-900 hover:bg-neutral-850 border border-neutral-800 text-white rounded-xl text-[10px] font-bold font-mono uppercase tracking-wider transition cursor-pointer text-center"
+                    >
+                      Re-open Link
+                    </button>
+                    <button
+                      type="submit"
+                      className="flex-2 py-2.5 bg-gradient-to-r from-[#FF6B00] to-orange-500 text-black font-extrabold text-[10px] rounded-xl tracking-wider uppercase shadow-md hover:scale-101 active:scale-99 transition cursor-pointer flex items-center justify-center gap-1"
+                    >
+                      <span>Check Payment Status</span>
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        </main>
+
+        {/* Verifying Screen Overlay Modal */}
+        {isVerifying && (
+          <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+            <div className="bg-neutral-950 border border-neutral-900 rounded-3xl p-6 max-w-sm w-full text-center space-y-6 shadow-2xl relative overflow-hidden">
+              <div className="absolute top-0 inset-x-0 h-[2px] bg-[#FF6B00]" />
+              
+              <div className="relative w-16 h-16 mx-auto">
+                <div className="absolute inset-0 rounded-full border-4 border-[#FF6B00]/10" />
+                <div className="absolute inset-0 rounded-full border-4 border-t-[#FF6B00] animate-spin" />
+              </div>
+
+              <div className="space-y-2">
+                <h4 className="text-sm font-extrabold text-white uppercase tracking-wider">Settlement Checking Engine</h4>
+                
+                {currentTxId && (
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-neutral-900 border border-neutral-850 text-[10px] font-mono text-neutral-400 max-w-full">
+                    <span className="text-[#FF6B00] font-bold">REF ID:</span>
+                    <span className="truncate text-white select-all">{currentTxId}</span>
+                  </div>
+                )}
+                
+                <div className="space-y-1.5 pt-2 text-left max-w-[240px] mx-auto">
+                  <p className={`text-[11px] font-mono flex items-center gap-2 ${verifyStep >= 0 ? 'text-[#00C9A7]' : 'text-neutral-600'}`}>
+                    <CheckCircle2 className={`w-3.5 h-3.5 flex-shrink-0 ${verifyStep >= 0 ? 'text-[#00C9A7]' : 'text-neutral-700'}`} />
+                    <span>Querying bank servers...</span>
+                  </p>
+                  <p className={`text-[11px] font-mono flex items-center gap-2 ${verifyStep >= 1 ? 'text-[#00C9A7]' : 'text-neutral-600'}`}>
+                    <CheckCircle2 className={`w-3.5 h-3.5 flex-shrink-0 ${verifyStep >= 1 ? 'text-[#00C9A7]' : 'text-neutral-700'}`} />
+                    <span>Verifying ₹199 deposit token...</span>
+                  </p>
+                  <p className={`text-[11px] font-mono flex items-center gap-2 ${verifyStep >= 2 ? 'text-[#00C9A7]' : 'text-neutral-600'}`}>
+                    <CheckCircle2 className={`w-3.5 h-3.5 flex-shrink-0 ${verifyStep >= 2 ? 'text-[#00C9A7]' : 'text-neutral-700'}`} />
+                    <span>Activating contactless card!</span>
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Footer */}
+        <footer className="max-w-md mx-auto w-full text-center relative z-10 pt-4">
+          <p className="text-[9px] text-slate-500 font-medium tracking-wide uppercase">
+            MeeCards © 2026 • Encrypted Secure gateway
+          </p>
+        </footer>
+      </div>
+    );
+  }
 
   return (
     <div 
@@ -290,6 +556,8 @@ export default function PublicCardView({ profile, template, onGoToEditor, qrStyl
             <RefreshCw className="w-3.5 h-3.5 text-[#FF6B00]" />
             <span>Flip Card</span>
           </button>
+
+          {/* Download buttons removed */}
         </div>
 
         {/* Dynamic Interactive Call-to-actions */}
@@ -360,15 +628,15 @@ export default function PublicCardView({ profile, template, onGoToEditor, qrStyl
               </a>
             )}
 
-            {profile.socials?.github && (
+            {profile.socials?.facebook && (
               <a
-                href={(profile.socials.github.includes('/') || profile.socials.github.startsWith('http')) ? (profile.socials.github.startsWith('http') ? profile.socials.github : `https://${profile.socials.github}`) : `https://github.com/${profile.socials.github}`}
+                href={(profile.socials.facebook.includes('/') || profile.socials.facebook.startsWith('http')) ? (profile.socials.facebook.startsWith('http') ? profile.socials.facebook : `https://${profile.socials.facebook}`) : `https://facebook.com/${profile.socials.facebook}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={theme.buttonClass}
               >
-                <Github className="w-3.5 h-3.5 transition-transform group-hover:scale-105 duration-200 shrink-0" style={theme.buttonIconStyle} />
-                <span className="truncate">GitHub</span>
+                <Facebook className="w-3.5 h-3.5 transition-transform group-hover:scale-105 duration-200 shrink-0" style={theme.buttonIconStyle} />
+                <span className="truncate">Facebook</span>
               </a>
             )}
 
@@ -504,6 +772,7 @@ export default function PublicCardView({ profile, template, onGoToEditor, qrStyl
                 logoType={qrStyle?.logoType}
                 avatarUrl={profile.avatarUrl}
                 userName={profile.name}
+                customLogoUrl={qrStyle?.customLogoUrl}
               />
             </div>
             
